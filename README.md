@@ -22,14 +22,14 @@ API 余额 CNY 18.22 · 可用 · 14:32:05 更新
 
 | 文件 | 平台 | 作用 |
 | --- | --- | --- |
-| `lib/index.js` | Host | 注册精确路由 `GET /api/abal-balance`；每次请求实时解析凭证并 curl `https://api.deepseek.com/user/balance` |
+| `lib/index.js` | Host | 注册精确路由 `GET /api/abal-balance`；每次请求实时解析凭证并用宿主 `fetch` 请求 `https://api.deepseek.com/user/balance` |
 | `lib/client.js` | Client (web) | 手工编写的 `window.__ModuleLoader__.load` 格式 bundle（dsh web 的标准客户端包格式，无需构建管线）；在输入框读数带渲染余额，每 30s `fetch` 刷新 |
 | `lib/client.d.ts` | — | 客户端类型占位 |
 
-依赖的宿主服务：`webServer`、`credentials`、`shell`、`sandboxPolicy`（均为 dsh 标准服务）。
+依赖的宿主服务：`webServer`、`credentials`（均为 dsh 标准服务）。
 客户端侧仅依赖 `react`（种子模块）与 `slots` 服务。
 
-> 说明：curl 调用以 `danger-full-access` 策略运行 —— 它是只读网络请求、无文件副作用，绕过平台沙箱 runner 是刻意的（在 Windows ACL 受限令牌下该请求已验证会失败）。
+> 说明：上游请求直接使用宿主进程的全局 `fetch`，不经过 `shell` / `sandboxPolicy`，因此不依赖 dsh 版本中的 shell 执行器接口，也不会把 API 密钥放进子进程命令行。`dsh 0.2.x` 用 `shell.execute()` 取代了旧的 `shell.run()`，旧版插件正是因此报 `shell.run is not a function`；v0.2.2 起不再受影响。
 
 ## 安装（在目标 dsh web 部署上）
 
@@ -52,6 +52,13 @@ dsh plugin --profile web add github:02Muller25/dsh-api-balance
 
 3. 重启 dsh web 服务（组合只在启动时读取）。
 
+重启后可直接验证宿主接口（不打印密钥）：
+
+```bash
+curl -s http://127.0.0.1:3080/api/abal-balance
+# {"ok":true,"isAvailable":true,"balances":[{"currency":"CNY","total":"…",…}],"fetchedAt":"…"}
+```
+
 ## 启用 / 禁用 / 卸载
 
 - 禁用：补丁条目加 `disabled: true`，重启
@@ -67,8 +74,15 @@ dsh plugin --profile web add github:02Muller25/dsh-api-balance
 ## 已知限制
 
 - 若对 profile 执行 `pnpm install`，手动放入 `node_modules` 的包可能被清理，需重新放置或改为正式依赖安装。
+- 宿主进程需能直连 `https://api.deepseek.com`；若部署在必须走 HTTP 代理的网络中，请为 Node 配置代理（dsh 进程级），本插件不读取 `curl` 的代理配置。
 
 ## 更新日志
+
+### v0.2.2 — 兼容 dsh 0.2.x（修复升级后余额无法获取）
+
+- 修复 `dsh 0.2.x` 升级后接口返回 `{"ok":false,"step":"throw","error":"shell.run is not a function"}`：宿主侧不再调用已移除的 `shell.run()`
+- 上游余额请求改用宿主进程的全局 `fetch`（带 20 秒超时），移除对 `shell`、`sandboxPolicy` 与 `curl` 的依赖，跨平台一致，API 密钥不再进入子进程命令行
+- 错误信息按阶段细分（`fetch` / `body` / `http` / `parse`），HTTP 非 2xx 时显示状态码与响应摘要
 
 ### v0.2.1 — DeepSeek Harness 插件：API 余额实时显示（手动 / 自定义刷新）
 
