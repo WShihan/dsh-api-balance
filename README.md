@@ -39,9 +39,15 @@ API 余额 CNY 18.22 · 可用 · 14:32:05 更新
 dsh plugin --profile web add github:02Muller25/dsh-api-balance
 ```
 
+本地开发或需要让工作副本立即生效时，改为安装本地目录（profile 会写成 `link:` 依赖，DSH 升级/重装不会回退到 GitHub 版本）：
+
+```bash
+dsh plugin --profile web add -w /path/to/dsh-api-balance
+```
+
 或手动放置：
 
-1. 将本包放入 profile 的 node_modules：`$DSH_HOME/profiles/node_modules/api-balance/`（完整目录，含 `package.json`、`cordis.patch.yml` 与 `lib/`）。
+1. 将本包放入 profile 的 node_modules：`$DSH_HOME/profiles/web/node_modules/api-balance/`（完整目录，含 `package.json`、`cordis.patch.yml` 与 `lib/`）。
 2. 在 profile 的 `cordis.patch.yml` 追加（**必须是 `insert` 块** —— 补丁语义只允许新增行，普通条目只能覆盖已有行；仓库根目录已附一份可直接参考）：
 
 ```yaml
